@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IEEE 754 Binary32 Floating-Point Simulator | CSARCH2</title>
+    <meta name="description" content="Interactive IEEE 754 single-precision floating-point simulator with decimal-to-binary conversion, rounding methods demonstration, and arithmetic operations with step-by-step solutions.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Animated background particles -->
+    <div class="bg-particles" aria-hidden="true">
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+    </div>
+
+    <div class="app">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-glow" aria-hidden="true"></div>
+            <div class="header-content">
+                <div class="logo-row">
+                    <div class="logo-icon" aria-hidden="true">
+                        <span class="bit">0</span><span class="bit">1</span>
+                    </div>
+                    <div>
+                        <h1>IEEE 754 Simulator</h1>
+                        <p class="subtitle">Binary 32-bit Single-Precision Floating-Point Machine</p>
+                    </div>
+                </div>
+                <span class="badge">CSARCH2</span>
+            </div>
+        </header>
+
+        <!-- Tab Navigation -->
+        <nav class="tab-nav" role="tablist" aria-label="Simulator sections">
+            <button class="tab active" id="tab-converter" role="tab" aria-selected="true" aria-controls="panel-converter" data-tab="converter">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                <span>Converter</span>
+            </button>
+            <button class="tab" id="tab-rounding" role="tab" aria-selected="false" aria-controls="panel-rounding" data-tab="rounding">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                <span>Rounding</span>
+            </button>
+            <button class="tab" id="tab-arithmetic" role="tab" aria-selected="false" aria-controls="panel-arithmetic" data-tab="arithmetic">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Arithmetic</span>
+            </button>
+        </nav>
+
+        <!-- ======================== TAB 1: CONVERTER ======================== -->
+        <section class="tab-panel active" id="panel-converter" role="tabpanel" aria-labelledby="tab-converter">
+            <div class="card input-card">
+                <div class="card-header">
+                    <h2>Decimal to IEEE 754 Conversion</h2>
+                    <p class="card-desc">Enter a decimal number to see its single-precision binary representation.</p>
+                </div>
+                <div class="input-row">
+                    <div class="input-wrapper">
+                        <label for="converter-input" class="sr-only">Decimal number</label>
+                        <input type="text" id="converter-input" class="input-field" placeholder="e.g. -12.75, 3.14159, NaN, Infinity" autocomplete="off" spellcheck="false">
+                        <div class="input-hint">Supports special values: NaN, SNaN, QNaN, Infinity, -Infinity, -0</div>
+                    </div>
+                    <button id="convert-btn" class="btn btn-primary">
+                        <span>Convert</span>
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="converter-output" class="output-area hidden">
+                <!-- Dynamically populated by ui.js -->
+            </div>
+        </section>
+
+        <!-- ======================== TAB 2: ROUNDING ======================== -->
+        <section class="tab-panel" id="panel-rounding" role="tabpanel" aria-labelledby="tab-rounding">
+            <div class="card input-card">
+                <div class="card-header">
+                    <h2>Rounding Methods Demonstration</h2>
+                    <p class="card-desc">Compare all four IEEE 754 rounding modes side by side.</p>
+                </div>
+
+                <div class="mode-toggle-group">
+                    <button class="mode-toggle active" data-mode="decimal" id="rounding-mode-decimal">Decimal</button>
+                    <button class="mode-toggle" data-mode="binary" id="rounding-mode-binary">Binary</button>
+                    <div class="toggle-slider" aria-hidden="true"></div>
+                </div>
+
+                <div class="input-grid">
+                    <div class="input-wrapper">
+                        <label for="rounding-input">Value to Round</label>
+                        <input type="text" id="rounding-input" class="input-field" placeholder="e.g. 3.14159" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="input-wrapper">
+                        <label for="rounding-precision">Precision (digits/bits after point)</label>
+                        <input type="number" id="rounding-precision" class="input-field" value="4" min="1" max="52">
+                    </div>
+                </div>
+
+                <button id="round-btn" class="btn btn-primary btn-full">
+                    <span>Apply All Rounding Methods</span>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+
+            <div id="rounding-output" class="output-area hidden">
+                <!-- Dynamically populated by ui.js -->
+            </div>
+        </section>
+
+        <!-- ======================== TAB 3: ARITHMETIC ======================== -->
+        <section class="tab-panel" id="panel-arithmetic" role="tabpanel" aria-labelledby="tab-arithmetic">
+            <div class="card input-card">
+                <div class="card-header">
+                    <h2>Arithmetic Operations</h2>
+                    <p class="card-desc">Perform addition or multiplication with full step-by-step IEEE 754 solution.</p>
+                </div>
+
+                <!-- Operand 1 -->
+                <div class="operand-group">
+                    <label for="arith-op1">Operand 1</label>
+                    <div class="operand-row">
+                        <input type="text" id="arith-op1" class="input-field" placeholder="e.g. -12.75 or C14CCCCD" autocomplete="off" spellcheck="false">
+                        <select id="arith-op1-type" class="select-field">
+                            <option value="decimal">Decimal</option>
+                            <option value="hex">Hex (IEEE 754)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Operation selector -->
+                <div class="operation-selector">
+                    <button class="op-btn active" data-op="add" id="op-add">
+                        <span class="op-symbol">+</span>
+                        <span>Addition</span>
+                    </button>
+                    <button class="op-btn" data-op="multiply" id="op-multiply">
+                        <span class="op-symbol">×</span>
+                        <span>Multiplication</span>
+                    </button>
+                </div>
+
+                <!-- Operand 2 -->
+                <div class="operand-group">
+                    <label for="arith-op2">Operand 2</label>
+                    <div class="operand-row">
+                        <input type="text" id="arith-op2" class="input-field" placeholder="e.g. 3.5 or 40600000" autocomplete="off" spellcheck="false">
+                        <select id="arith-op2-type" class="select-field">
+                            <option value="decimal">Decimal</option>
+                            <option value="hex">Hex (IEEE 754)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Rounding method -->
+                <div class="input-wrapper">
+                    <label for="arith-rounding">Rounding Method</label>
+                    <select id="arith-rounding" class="select-field">
+                        <option value="nearestEven">Round to Nearest (Ties to Even)</option>
+                        <option value="truncate">Truncation (toward zero)</option>
+                        <option value="ceiling">Round Up (toward +∞)</option>
+                        <option value="floor">Round Down (toward −∞)</option>
+                    </select>
+                </div>
+
+                <button id="calculate-btn" class="btn btn-primary btn-full">
+                    <span>Calculate</span>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+
+            <div id="arithmetic-output" class="output-area hidden">
+                <!-- Dynamically populated by ui.js -->
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>CSARCH2 Case Project — Binary 32-bit Floating-Point Machine</p>
+        </footer>
+    </div>
+
+    <script type="module" src="js/ui.js"></script>
+</body>
+</html>
