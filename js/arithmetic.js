@@ -511,6 +511,15 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
 // ==================== Internal Helper Functions ====================
 
 /**
+ * True if a specialType label represents any kind of NaN
+ * (ieee754.js distinguishes 'Quiet NaN' / 'Signaling NaN'; arithmetic
+ * treats both the same way, so this checks for either).
+ */
+function isNaNType(specialType) {
+    return specialType === 'NaN' || specialType === 'Quiet NaN' || specialType === 'Signaling NaN';
+}
+
+/**
  * Parse an operand string into IEEE 754 components.
  * 
  * @param {string} str - Operand value string
@@ -531,7 +540,7 @@ function parseOperand(str, type) {
  */
 function handleAdditionSpecialCases(op1, op2, steps) {
     // NaN + anything = NaN
-    if (op1.specialType === 'NaN' || op2.specialType === 'NaN') {
+    if (isNaNType(op1.specialType) || isNaNType(op2.specialType)) {
         const result = buildArithmeticResult(0, SPECIAL_EXPONENT, '10000000000000000000000');
         steps.push({
             title: 'Special Case: NaN',
@@ -622,8 +631,8 @@ function handleAdditionSpecialCases(op1, op2, steps) {
  * @returns {Object|null} Result if special case, null otherwise
  */
 function handleMultiplicationSpecialCases(op1, op2, steps) {
-    const isNaN1 = op1.specialType === 'NaN';
-    const isNaN2 = op2.specialType === 'NaN';
+    const isNaN1 = isNaNType(op1.specialType);
+    const isNaN2 = isNaNType(op2.specialType);
     const isInf1 = op1.specialType === '+Infinity' || op1.specialType === '-Infinity';
     const isInf2 = op2.specialType === '+Infinity' || op2.specialType === '-Infinity';
     const isZero1 = op1.specialType === '+Zero' || op1.specialType === '-Zero';

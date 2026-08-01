@@ -65,7 +65,7 @@ export function decimalToIEEE754(inputStr) {
     const float32 = new Float32Array(1);
     float32[0] = value;
     const view = new DataView(float32.buffer);
-    const rawBits = view.getUint32(0);
+    const rawBits = view.getUint32(0, true); // true = read as little-endian, matching Float32Array's platform-native byte order
 
     const sign = (rawBits >>> 31) & 1;
     const biasedExponent = (rawBits >>> 23) & 0xFF;
@@ -273,6 +273,13 @@ export function decimalToBinaryString(num) {
 
 /**
  * Build a result object for special values (NaN, Infinity).
+ *
+ * @param {number} sign - Sign bit (0 or 1)
+ * @param {number} biasedExponent - Biased exponent (always SPECIAL_EXPONENT/255 here)
+ * @param {string} mantissaBits - 23-bit mantissa string
+ * @param {string} specialType - Label for the special value, e.g. 'Quiet NaN',
+ *   'Signaling NaN', '+Infinity', '-Infinity'
+ * @returns {Object} IEEE 754 components, with isSpecial always true
  */
 function buildSpecial(sign, biasedExponent, mantissaBits, specialType) {
     const exponentBits = biasedExponent.toString(2).padStart(EXPONENT_BITS, '0');
@@ -306,6 +313,16 @@ function buildSpecial(sign, biasedExponent, mantissaBits, specialType) {
 
 /**
  * Build a result object for normal and denormalized numbers.
+ *
+ * @param {number} sign - Sign bit (0 or 1)
+ * @param {number} biasedExponent - Biased exponent (0 for denormalized/zero, 1-254 for normal)
+ * @param {string} mantissaBits - 23-bit mantissa string
+ * @param {?string} specialType - Special-value label if applicable, otherwise null
+ *   (the actual '+Zero'/'-Zero' label is derived from `isZero`+`sign`, not passed in directly)
+ * @param {boolean} isDenormalized - Whether this is a denormalized (subnormal) number
+ * @param {boolean} isZero - Whether the value is exactly zero
+ * @param {string} binaryRep - Binary string representation of |value| (e.g. "1100.11")
+ * @returns {Object} IEEE 754 components
  */
 function buildResult(sign, biasedExponent, mantissaBits, specialType, isDenormalized, isZero, binaryRep) {
     const exponentBits = biasedExponent.toString(2).padStart(EXPONENT_BITS, '0');

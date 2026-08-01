@@ -164,7 +164,7 @@
 
         const rNaN = decimalToIEEE754('NaN');
         assert(rNaN.isSpecial, 'NaN is special');
-        assertEqual(rNaN.specialType, 'NaN', 'NaN specialType');
+        assertEqual(rNaN.specialType, 'Quiet NaN', 'NaN specialType');
         assertEqual(rNaN.exponentBits, '11111111', 'NaN exponent all 1s');
 
         const rInf = decimalToIEEE754('Infinity');
