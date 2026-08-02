@@ -22,6 +22,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ==================== Tab Navigation ====================
 
+/**
+ * Wire up click handlers for the three top-level tabs (Converter,
+ * Rounding, Arithmetic), swapping the 'active' class between the
+ * clicked tab/panel and deactivating the rest.
+ */
 function initTabs() {
     const tabs = document.querySelectorAll('.tab-nav .tab');
     const panels = document.querySelectorAll('.tab-panel');
@@ -47,6 +52,10 @@ function initTabs() {
 
 // ==================== Converter Section ====================
 
+/**
+ * Wire up the Converter tab's input field and button: clicking
+ * "Convert" or pressing Enter both trigger runConverter().
+ */
 function initConverter() {
     const input = document.getElementById('converter-input');
     const btn = document.getElementById('convert-btn');
@@ -58,6 +67,13 @@ function initConverter() {
     });
 }
 
+/**
+ * Read the decimal-input field, convert it via decimalToIEEE754(),
+ * and render the result (or an error message on invalid input).
+ *
+ * @param {HTMLInputElement} input - The decimal-value input field
+ * @param {HTMLElement} output - Container to render results/errors into
+ */
 function runConverter(input, output) {
     const value = input.value.trim();
     if (!value) {
@@ -147,7 +163,7 @@ function renderConverterOutput(container, result, inputValue) {
             <div class="result-item">
                 <div class="result-label">Decimal Value</div>
                 <div class="result-value ${isSpecial ? 'special' : ''}">${decDisplay}</div>
-                <div class="result-subtext">Input: ${inputValue}</div>
+                <div class="result-subtext">Input: ${escapeHtml(inputValue)}</div>
             </div>
             <div class="result-item">
                 <div class="result-label">Sign</div>
@@ -184,6 +200,11 @@ function renderConverterOutput(container, result, inputValue) {
 
 // ==================== Rounding Section ====================
 
+/**
+ * Wire up the Rounding tab: toggling between decimal/binary mode
+ * (which also swaps the input placeholder), and running the
+ * comparison via the button or Enter key.
+ */
 function initRounding() {
     const modeToggles = document.querySelectorAll('.mode-toggle');
     const toggleGroup = document.querySelector('.mode-toggle-group');
@@ -216,6 +237,16 @@ function initRounding() {
     });
 }
 
+/**
+ * Read the rounding-input value and precision, validate them, then
+ * run all four IEEE 754 rounding methods via roundAllMethods() and
+ * render the comparison (or an error message on invalid input).
+ *
+ * @param {HTMLInputElement} input - The value-to-round input field
+ * @param {HTMLInputElement} precisionInput - The precision (digits/bits) field
+ * @param {HTMLElement} output - Container to render results/errors into
+ * @param {() => 'decimal'|'binary'} getMode - Returns the currently selected input mode
+ */
 function runRounding(input, precisionInput, output, getMode) {
     let value = input.value.trim();
     const precision = parseInt(precisionInput.value, 10);
@@ -245,6 +276,17 @@ function runRounding(input, precisionInput, output, getMode) {
     }
 }
 
+/**
+ * Render the side-by-side comparison table of all four rounding
+ * methods (truncate, ceiling, floor, nearest-even) for a given value.
+ *
+ * @param {HTMLElement} container - Container to render into
+ * @param {Object} results - Output of roundAllMethods(), keyed by method name
+ * @param {string} originalValue - The unsigned original value string
+ * @param {boolean} isNegative - Whether the original input was negative
+ * @param {'decimal'|'binary'} mode - Which input mode was used
+ * @param {number} precision - Digits/bits of precision requested
+ */
 function renderRoundingOutput(container, results, originalValue, isNegative, mode, precision) {
     const sign = isNegative ? '-' : '';
     const methods = ['truncate', 'ceiling', 'floor', 'nearestEven'];
@@ -298,6 +340,10 @@ function renderRoundingOutput(container, results, originalValue, isNegative, mod
 
 // ==================== Arithmetic Section ====================
 
+/**
+ * Wire up the Arithmetic tab: toggling between Addition/Multiplication
+ * and running the calculation via the Calculate button.
+ */
 function initArithmetic() {
     const opBtns = document.querySelectorAll('.op-btn');
     const calculateBtn = document.getElementById('calculate-btn');
@@ -316,6 +362,14 @@ function initArithmetic() {
     calculateBtn.addEventListener('click', () => runArithmetic(output, () => currentOp));
 }
 
+/**
+ * Read both operands (and their decimal/hex types), the selected
+ * rounding method, and the operation type, then dispatch to
+ * addIEEE754() or multiplyIEEE754() and render the step-by-step result.
+ *
+ * @param {HTMLElement} output - Container to render results/errors into
+ * @param {() => 'add'|'multiply'} getOp - Returns the currently selected operation
+ */
 function runArithmetic(output, getOp) {
     const op1Str = document.getElementById('arith-op1').value.trim();
     const op2Str = document.getElementById('arith-op2').value.trim();
@@ -342,6 +396,17 @@ function runArithmetic(output, getOp) {
     }
 }
 
+/**
+ * Render the full arithmetic result: an expandable accordion of
+ * calculation steps (parsing, alignment, GRS rounding, normalization,
+ * etc.) followed by the final binary/hex/decimal result.
+ *
+ * @param {HTMLElement} container - Container to render into
+ * @param {{steps: Object[], result: Object}} resultData - Output of addIEEE754()/multiplyIEEE754()
+ * @param {'add'|'multiply'} operation - Which operation was performed
+ * @param {string} op1Str - Raw operand 1 input string (for display)
+ * @param {string} op2Str - Raw operand 2 input string (for display)
+ */
 function renderArithmeticOutput(container, { steps, result }, operation, op1Str, op2Str) {
     const opSymbol = operation === 'add' ? '+' : '×';
 
@@ -385,7 +450,7 @@ function renderArithmeticOutput(container, { steps, result }, operation, op1Str,
 
     container.innerHTML = `
         <div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:16px;font-weight:500">
-            ${op1Str} ${opSymbol} ${op2Str}
+            ${escapeHtml(op1Str)} ${opSymbol} ${escapeHtml(op2Str)}
         </div>
 
         <div class="steps-container">
@@ -429,6 +494,10 @@ function renderArithmeticOutput(container, { steps, result }, operation, op1Str,
 /**
  * Export functions are attached to window so they can be called from onclick attributes.
  */
+/**
+ * Build a plain-text summary of the last Converter result (pulled from
+ * container._lastResult, set in renderConverterOutput()) and download it.
+ */
 window.exportConverterResult = function () {
     const container = document.getElementById('converter-output');
     const data = container._lastResult;
@@ -450,6 +519,10 @@ window.exportConverterResult = function () {
     downloadText(text, 'ieee754_conversion.txt');
 };
 
+/**
+ * Build a plain-text summary of the last Rounding comparison (pulled
+ * from container._lastResult, set in renderRoundingOutput()) and download it.
+ */
 window.exportRoundingResult = function () {
     const container = document.getElementById('rounding-output');
     const data = container._lastResult;
@@ -472,6 +545,11 @@ window.exportRoundingResult = function () {
     downloadText(text, 'ieee754_rounding.txt');
 };
 
+/**
+ * Build a plain-text summary of the last Arithmetic result — including
+ * every calculation step — (pulled from container._lastResult, set in
+ * renderArithmeticOutput()) and download it.
+ */
 window.exportArithmeticResult = function () {
     const container = document.getElementById('arithmetic-output');
     const data = container._lastResult;

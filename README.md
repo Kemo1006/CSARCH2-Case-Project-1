@@ -103,6 +103,18 @@ Then open `http://localhost:8000` in your browser.
 
 > **Note:** Opening `index.html` directly via `file://` will not work due to CORS restrictions on ES module imports.
 
+### Running the Unit Tests
+
+The unit test suite lives in `test.html` — open it in your browser (same local-server setup as above) to see a visual pass/fail breakdown of all 76 tests.
+
+For a quick command-line check (e.g. before committing, or in CI) without needing a browser at all, use the included Node runner instead:
+
+```bash
+node run-tests.mjs
+```
+
+It extracts and runs the same test logic as `test.html` and prints a pass/fail summary, exiting with code `1` if any test fails.
+
 ---
 
 ## Project Structure
@@ -118,7 +130,9 @@ CSARCH2-Case-Project-1/
 │   ├── arithmetic.js       # Arithmetic operations module (addition & multiplication)
 │   └── ui.js               # UI controller (DOM, tabs, rendering, export)
 ├── README.md               # Project documentation
-└── TO-DO.md                # Project specifications and requirements
+├── TO-DO.md                # Project specifications and requirements
+├── test.html               # Browser-based unit test suite (76 tests)
+└── run-tests.mjs           # Command-line runner for the same test suite
 ```
 
 ### Module Architecture
