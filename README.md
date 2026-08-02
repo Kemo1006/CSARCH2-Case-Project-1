@@ -165,4 +165,3 @@ ui.js (UI Controller)
                       ├── ieee754.js (operand parsing)
                       └── rounding.js (GRS rounding)
 ```
->>>>>>> Stashed changes
