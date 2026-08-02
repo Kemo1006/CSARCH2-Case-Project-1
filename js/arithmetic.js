@@ -156,7 +156,8 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
 
     // Step 6: Normalize
     if (resultMantBigInt === 0n) {
-        // Result is zero
+        // IEEE 754: exact zero result is +0, except in round-toward-−∞ (floor) mode → −0
+        resultSign = (roundingMethod === 'floor') ? 1 : 0;
         const zeroType = resultSign === 1 ? '-Zero' : '+Zero';
         const zeroResult = buildArithmeticResult(resultSign, 0, '00000000000000000000000');
         steps.push({
@@ -235,6 +236,24 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
 
     // Step 9: Check for overflow/underflow
     if (biasedExp >= SPECIAL_EXPONENT) {
+        // IEEE 754 overflow: rounding mode determines whether we clamp to max finite
+        const clampToMaxFinite =
+            roundingMethod === 'truncate' ||
+            (roundingMethod === 'ceiling' && resultSign === 1) ||
+            (roundingMethod === 'floor'   && resultSign === 0);
+
+        if (clampToMaxFinite) {
+            const maxMantissa = '1'.repeat(MANTISSA_BITS);
+            const maxResult = buildArithmeticResult(resultSign, SPECIAL_EXPONENT - 1, maxMantissa);
+            steps.push({
+                title: 'Overflow → Max Finite',
+                content: `Exponent overflow (biased: ${biasedExp}), but ${getMethodName(roundingMethod)} ` +
+                    `rounding clamps to the largest finite value.`,
+                details: `Binary: ${maxResult.formattedBinary}\nHex: 0x${maxResult.hex}\nDecimal: ${maxResult.decimalValue}`
+            });
+            return { steps, result: maxResult };
+        }
+
         const infResult = buildArithmeticResult(resultSign, SPECIAL_EXPONENT, '00000000000000000000000');
         steps.push({
             title: 'Overflow → Infinity',
@@ -256,11 +275,25 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
             return { steps, result: zeroResult };
         }
 
-        // Denormalized
+        // Denormalized: shift right and re-round with GRS from shifted-out bits
         const shift = 1 - biasedExp;
         const fullMant = '1' + finalMantissa;
-        const shiftedDenorm = ('0'.repeat(shift) + fullMant).substring(0, MANTISSA_BITS);
-        finalMantissa = shiftedDenorm;
+        const paddedMant = fullMant.padEnd(fullMant.length + shift, '0');
+
+        // Extract GRS bits from the bits that fall off the right after the denorm shift
+        const kept = paddedMant.substring(0, shift + MANTISSA_BITS); // includes leading zeros + 23 mantissa bits
+        const denormMantissa = kept.substring(0, MANTISSA_BITS);
+        const denormRemaining = paddedMant.substring(MANTISSA_BITS);
+
+        const denormG = parseInt(denormRemaining[0] || '0', 10);
+        const denormR = parseInt(denormRemaining[1] || '0', 10);
+        const denormS = denormRemaining.substring(2).includes('1') ? 1 : 0;
+
+        const { roundedMantissa: denormRounded } = roundWithGRS(
+            denormMantissa, denormG, denormR, denormS, resultSign === 1, roundingMethod
+        );
+
+        finalMantissa = denormRounded.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
         biasedExp = 0;
     }
 
@@ -463,6 +496,24 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
 
     // Step 9: Check overflow/underflow
     if (biasedExp >= SPECIAL_EXPONENT) {
+        // IEEE 754 overflow: rounding mode determines whether we clamp to max finite
+        const clampToMaxFinite =
+            roundingMethod === 'truncate' ||
+            (roundingMethod === 'ceiling' && resultSign === 1) ||
+            (roundingMethod === 'floor'   && resultSign === 0);
+
+        if (clampToMaxFinite) {
+            const maxMantissa = '1'.repeat(MANTISSA_BITS);
+            const maxResult = buildArithmeticResult(resultSign, SPECIAL_EXPONENT - 1, maxMantissa);
+            steps.push({
+                title: 'Overflow → Max Finite',
+                content: `Exponent overflow, but ${getMethodName(roundingMethod)} ` +
+                    `rounding clamps to the largest finite value.`,
+                details: `Binary: ${maxResult.formattedBinary}\nHex: 0x${maxResult.hex}\nDecimal: ${maxResult.decimalValue}`
+            });
+            return { steps, result: maxResult };
+        }
+
         const infResult = buildArithmeticResult(resultSign, SPECIAL_EXPONENT, '00000000000000000000000');
         steps.push({
             title: 'Overflow → Infinity',
@@ -483,10 +534,25 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
             return { steps, result: zeroResult };
         }
 
-        // Denormalized result
+        // Denormalized result: shift right and re-round with GRS from shifted-out bits
         const shift = 1 - biasedExp;
         const fullMant = '1' + finalMantissa;
-        finalMantissa = ('0'.repeat(shift) + fullMant).substring(0, MANTISSA_BITS);
+        const paddedMant = fullMant.padEnd(fullMant.length + shift, '0');
+
+        // Extract GRS bits from the bits that fall off the right after the denorm shift
+        const kept = paddedMant.substring(0, shift + MANTISSA_BITS);
+        const denormMantissa = kept.substring(0, MANTISSA_BITS);
+        const denormRemaining = paddedMant.substring(MANTISSA_BITS);
+
+        const denormG = parseInt(denormRemaining[0] || '0', 10);
+        const denormR = parseInt(denormRemaining[1] || '0', 10);
+        const denormS = denormRemaining.substring(2).includes('1') ? 1 : 0;
+
+        const { roundedMantissa: denormRounded } = roundWithGRS(
+            denormMantissa, denormG, denormR, denormS, resultSign === 1, roundingMethod
+        );
+
+        finalMantissa = denormRounded.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
         biasedExp = 0;
     }
 
