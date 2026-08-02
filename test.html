@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IEEE 754 Simulator — Unit Tests</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #07080f;
+            --card-bg: #13152280;
+            --text: #e8ecf4;
+            --text-muted: #5e6577;
+            --pass: #22c55e;
+            --fail: #ef4444;
+            --accent: #6366f1;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 40px 20px;
+            line-height: 1.6;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { font-size: 1.5rem; margin-bottom: 8px; }
+        .summary {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .stats {
+            display: flex; gap: 20px; margin-bottom: 24px;
+            font-size: 0.85rem; font-weight: 600;
+        }
+        .stats .pass { color: var(--pass); }
+        .stats .fail { color: var(--fail); }
+        .test-group {
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .group-header {
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.03);
+            font-weight: 600;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .group-header:hover { background: rgba(255,255,255,0.05); }
+        .test-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            border-top: 1px solid rgba(255,255,255,0.03);
+            font-size: 0.82rem;
+        }
+        .test-row.pass-row { }
+        .test-row.fail-row { background: rgba(239,68,68,0.06); }
+        .indicator {
+            width: 8px; height: 8px;
+            border-radius: 50%; flex-shrink: 0;
+        }
+        .indicator.pass { background: var(--pass); box-shadow: 0 0 6px rgba(34,197,94,0.5); }
+        .indicator.fail { background: var(--fail); box-shadow: 0 0 6px rgba(239,68,68,0.5); }
+        .test-name { flex: 1; }
+        .test-detail {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+        .fail-detail { color: var(--fail); font-weight: 500; }
+        #loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>IEEE 754 Simulator — Unit Tests</h1>
+        <p class="summary">Automated tests for conversion, rounding, and arithmetic modules.</p>
+        <div id="loading">Running tests…</div>
+        <div id="results" style="display:none"></div>
+    </div>
+
+    <script type="module">
+        import { decimalToIEEE754, hexToIEEE754, ieee754ToDecimal, formatBinary } from './js/ieee754.js';
+        import { roundValue, roundAllMethods, roundWithGRS } from './js/rounding.js';
+        import { addIEEE754, multiplyIEEE754 } from './js/arithmetic.js';
+
+        // ==================== Test Framework ====================
+        const results = [];
+        let totalPass = 0;
+        let totalFail = 0;
+
+        function assert(condition, testName, detail = '') {
+            if (condition) {
+                results.push({ pass: true, name: testName, detail });
+                totalPass++;
+            } else {
+                results.push({ pass: false, name: testName, detail });
+                totalFail++;
+            }
+        }
+
+        function assertEqual(actual, expected, testName) {
+            const pass = actual === expected;
+            const detail = pass ? `${actual}` : `Expected: ${expected}, Got: ${actual}`;
+            assert(pass, testName, detail);
+        }
+
+        function assertClose(actual, expected, tolerance, testName) {
+            const pass = Math.abs(actual - expected) <= tolerance;
+            const detail = pass ? `${actual} ≈ ${expected}` : `Expected: ≈${expected}, Got: ${actual}`;
+            assert(pass, testName, detail);
+        }
+
+        function group(name) {
+            results.push({ group: name });
+        }
+
+        // ==================== Tests ====================
+
+        // --- IEEE 754 Conversion ---
+        group('IEEE 754 Conversion: Normal Numbers');
+
+        const r1 = decimalToIEEE754('-12.75');
+        assertEqual(r1.sign, 1, '-12.75 sign should be 1');
+        assertEqual(r1.hex, 'C14C0000', '-12.75 hex');
+        assertEqual(r1.formattedBinary, '1 10000010 10011000000000000000000', '-12.75 formatted binary');
+        assert(!r1.isSpecial, '-12.75 is not special');
+        assert(!r1.isDenormalized, '-12.75 is not denormalized');
+
+        const r2 = decimalToIEEE754('1.0');
+        assertEqual(r2.sign, 0, '1.0 sign should be 0');
+        assertEqual(r2.hex, '3F800000', '1.0 hex should be 3F800000');
+        assertEqual(r2.biasedExponent, 127, '1.0 biased exponent should be 127');
+        assertEqual(r2.mantissaBits, '00000000000000000000000', '1.0 mantissa should be all zeros');
+
+        const r3 = decimalToIEEE754('0.5');
+        assertEqual(r3.hex, '3F000000', '0.5 hex should be 3F000000');
+
+        const r4 = decimalToIEEE754('2.0');
+        assertEqual(r4.hex, '40000000', '2.0 hex should be 40000000');
+
+        const r5 = decimalToIEEE754('0.25');
+        assertEqual(r5.hex, '3E800000', '0.25 hex should be 3E800000');
+
+        const r6 = decimalToIEEE754('100.0');
+        assertEqual(r6.hex, '42C80000', '100.0 hex should be 42C80000');
+
+        // --- Special Values ---
+        group('IEEE 754 Conversion: Special Values');
+
+        const rNaN = decimalToIEEE754('NaN');
+        assert(rNaN.isSpecial, 'NaN is special');
+        assertEqual(rNaN.specialType, 'Quiet NaN', 'NaN specialType');
+        assertEqual(rNaN.exponentBits, '11111111', 'NaN exponent all 1s');
+
+        const rInf = decimalToIEEE754('Infinity');
+        assert(rInf.isSpecial, '+Infinity is special');
+        assertEqual(rInf.specialType, '+Infinity', '+Infinity specialType');
+        assertEqual(rInf.hex, '7F800000', '+Infinity hex');
+
+        const rNInf = decimalToIEEE754('-Infinity');
+        assertEqual(rNInf.sign, 1, '-Infinity sign');
+        assertEqual(rNInf.hex, 'FF800000', '-Infinity hex');
+
+        const rZero = decimalToIEEE754('0');
+        assert(rZero.isSpecial, '0 is special');
+        assertEqual(rZero.specialType, '+Zero', '0 is +Zero');
+        assertEqual(rZero.hex, '00000000', '0 hex');
+
+        const rNZero = decimalToIEEE754('-0');
+        assertEqual(rNZero.specialType, '-Zero', '-0 specialType');
+        assertEqual(rNZero.hex, '80000000', '-0 hex');
+        assertEqual(rNZero.sign, 1, '-0 sign');
+
+        // --- Hex Parsing ---
+        group('IEEE 754: Hex Parsing');
+
+        const h1 = hexToIEEE754('3F800000');
+        assertEqual(h1.decimalValue, 1, 'Hex 3F800000 → decimal 1');
+
+        const h2 = hexToIEEE754('0xC14C0000');
+        assertClose(h2.decimalValue, -12.75, 0.01, 'Hex C14C0000 → decimal ≈ -12.75');
+
+        const h3 = hexToIEEE754('7F800000');
+        assertEqual(h3.specialType, '+Infinity', 'Hex 7F800000 → +Infinity');
+
+        const h4 = hexToIEEE754('FF800000');
+        assertEqual(h4.specialType, '-Infinity', 'Hex FF800000 → -Infinity');
+
+        const h5 = hexToIEEE754('00000000');
+        assertEqual(h5.specialType, '+Zero', 'Hex 00000000 → +Zero');
+
+        // --- ieee754ToDecimal ---
+        group('IEEE 754: ieee754ToDecimal');
+
+        const d1 = ieee754ToDecimal(0, 127, '00000000000000000000000');
+        assertEqual(d1, 1, 'ieee754ToDecimal(0, 127, 0...0) = 1');
+
+        const d2 = ieee754ToDecimal(0, 128, '00000000000000000000000');
+        assertEqual(d2, 2, 'ieee754ToDecimal(0, 128, 0...0) = 2');
+
+        const d3 = ieee754ToDecimal(0, 255, '00000000000000000000000');
+        assertEqual(d3, Infinity, 'ieee754ToDecimal exp=255 mant=0 → Infinity');
+
+        assert(isNaN(ieee754ToDecimal(0, 255, '10000000000000000000000')), 'ieee754ToDecimal exp=255 mant≠0 → NaN');
+
+        // --- formatBinary ---
+        group('IEEE 754: formatBinary');
+
+        assertEqual(
+            formatBinary('01000000000000000000000000000000'),
+            '0 10000000 00000000000000000000000',
+            'formatBinary for 2.0'
+        );
+
+        // --- Rounding: Decimal ---
+        group('Rounding: Decimal Values');
+
+        const rd1 = roundAllMethods('3.14159', 2, false, 'decimal');
+        assertEqual(rd1.truncate.rounded, '3.14', 'Truncate 3.14159 to 2 decimal places');
+        assertEqual(rd1.ceiling.rounded, '3.15', 'Ceiling 3.14159 to 2 decimal places');
+        assertEqual(rd1.floor.rounded, '3.14', 'Floor 3.14159 (positive) to 2 decimal places');
+        assertEqual(rd1.nearestEven.rounded, '3.14', 'Nearest-even 3.14159 to 2 decimal places');
+
+        const rd2 = roundAllMethods('2.55', 1, false, 'decimal');
+        assertEqual(rd2.truncate.rounded, '2.5', 'Truncate 2.55 to 1 decimal place');
+        assertEqual(rd2.ceiling.rounded, '2.6', 'Ceiling 2.55 to 1 decimal place');
+
+        // Ties to even: 2.55 → last kept digit is 5 (odd) → round up to 2.6
+        // Note: 2.55 → first removed = 5, rest = empty → exactly half
+        assertEqual(rd2.nearestEven.rounded, '2.6', 'Nearest-even 2.55 → 2.6 (5 is odd, round up)');
+
+        const rd3 = roundAllMethods('2.45', 1, false, 'decimal');
+        assertEqual(rd3.nearestEven.rounded, '2.4', 'Nearest-even 2.45 → 2.4 (4 is even, round down)');
+
+        // Negative number rounding
+        const rd4 = roundAllMethods('3.14159', 2, true, 'decimal');
+        assertEqual(rd4.ceiling.rounded, '3.14', 'Ceiling -3.14159 → truncates toward +∞');
+        assertEqual(rd4.floor.rounded, '3.15', 'Floor -3.14159 → rounds away from zero toward −∞');
+
+        // --- Rounding: Binary ---
+        group('Rounding: Binary Values');
+
+        const rb1 = roundAllMethods('1.10011001', 4, false, 'binary');
+        assertEqual(rb1.truncate.rounded, '1.1001', 'Truncate 1.10011001 to 4 bits');
+
+        // Removed: 1001 → first bit is 1, rest has 1 → > half → round up
+        assertEqual(rb1.nearestEven.rounded, '1.1010', 'Nearest-even 1.10011001 to 4 bits → round up');
+
+        const rb2 = roundAllMethods('1.10011000', 4, false, 'binary');
+        // Removed: 1000 → first bit 1, rest all 0 → exactly half
+        // Last kept bit: 1 (odd) → round up
+        assertEqual(rb2.nearestEven.rounded, '1.1010', 'Nearest-even 1.10011000 (tie, odd) → round up');
+
+        const rb3 = roundAllMethods('1.10101000', 4, false, 'binary');
+        // Removed: 1000 → exactly half
+        // Last kept bit: 0 (even) → don't round up
+        assertEqual(rb3.nearestEven.rounded, '1.1010', 'Nearest-even 1.10101000 (tie, even) → truncate');
+
+        // --- Rounding: GRS ---
+        group('Rounding: Guard-Round-Sticky (GRS)');
+
+        const grs1 = roundWithGRS('10011001100110011001101', 0, 0, 0, false, 'nearestEven');
+        assertEqual(grs1.roundedUp, false, 'GRS 000 → no rounding');
+
+        const grs2 = roundWithGRS('10011001100110011001101', 1, 1, 0, false, 'nearestEven');
+        assertEqual(grs2.roundedUp, true, 'GRS 110 → round up (> half)');
+
+        const grs3 = roundWithGRS('10011001100110011001100', 1, 0, 0, false, 'nearestEven');
+        // Last mantissa bit is 0 (even) → don't round up
+        assertEqual(grs3.roundedUp, false, 'GRS 100 even → truncate (tie to even)');
+
+        const grs4 = roundWithGRS('10011001100110011001101', 1, 0, 0, false, 'nearestEven');
+        // Last mantissa bit is 1 (odd) → round up
+        assertEqual(grs4.roundedUp, true, 'GRS 100 odd → round up (tie to even)');
+
+        const grs5 = roundWithGRS('10011001100110011001101', 1, 1, 1, false, 'truncate');
+        assertEqual(grs5.roundedUp, false, 'Truncate with GRS 111 → no rounding');
+
+        const grs6 = roundWithGRS('10011001100110011001101', 0, 1, 1, false, 'ceiling');
+        assertEqual(grs6.roundedUp, true, 'Ceiling positive with GRS 011 → round up');
+
+        const grs7 = roundWithGRS('10011001100110011001101', 0, 1, 1, true, 'ceiling');
+        assertEqual(grs7.roundedUp, false, 'Ceiling negative with GRS 011 → truncate');
+
+        // --- Arithmetic: Addition ---
+        group('Arithmetic: Addition');
+
+        const add1 = addIEEE754('1.0', '1.0', 'decimal', 'decimal', 'nearestEven');
+        assertClose(add1.result.decimalValue, 2.0, 0.001, '1.0 + 1.0 = 2.0');
+        assertEqual(add1.result.hex, '40000000', '1.0 + 1.0 hex = 40000000');
+
+        const add2 = addIEEE754('0.5', '0.25', 'decimal', 'decimal', 'nearestEven');
+        assertClose(add2.result.decimalValue, 0.75, 0.001, '0.5 + 0.25 = 0.75');
+
+        const add3 = addIEEE754('1.0', '-1.0', 'decimal', 'decimal', 'nearestEven');
+        assertEqual(add3.result.hex, '00000000', '1.0 + (-1.0) = 0');
+
+        // Special cases
+        const add4 = addIEEE754('NaN', '1.0', 'decimal', 'decimal', 'nearestEven');
+        assertEqual(add4.result.specialType, 'NaN', 'NaN + 1 = NaN');
+
+        const add5 = addIEEE754('Infinity', '-Infinity', 'decimal', 'decimal', 'nearestEven');
+        assertEqual(add5.result.specialType, 'NaN', 'Inf + (-Inf) = NaN');
+
+        const add6 = addIEEE754('Infinity', '1.0', 'decimal', 'decimal', 'nearestEven');
+        assertEqual(add6.result.specialType, '+Infinity', 'Inf + 1 = Inf');
+
+        const add7 = addIEEE754('0', '5.5', 'decimal', 'decimal', 'nearestEven');
+        assertClose(add7.result.decimalValue, 5.5, 0.001, '0 + 5.5 = 5.5');
+
+        // --- Arithmetic: Addition with hex inputs ---
+        group('Arithmetic: Addition (Hex Inputs)');
+
+        const addH1 = addIEEE754('3F800000', '3F800000', 'hex', 'hex', 'nearestEven');
+        assertClose(addH1.result.decimalValue, 2.0, 0.001, 'hex 1.0 + 1.0 = 2.0');
+
+        // --- Arithmetic: Multiplication ---
+        group('Arithmetic: Multiplication');
+
+        const mul1 = multiplyIEEE754('2.0', '3.0', 'decimal', 'decimal', 'nearestEven');
+        assertClose(mul1.result.decimalValue, 6.0, 0.001, '2.0 × 3.0 = 6.0');
+
+        const mul2 = multiplyIEEE754('0.5', '0.5', 'decimal', 'decimal', 'nearestEven');
+        assertClose(mul2.result.decimalValue, 0.25, 0.001, '0.5 × 0.5 = 0.25');
+
+        const mul3 = multiplyIEEE754('-2.0', '3.0', 'decimal', 'decimal', 'nearestEven');
+        assertClose(mul3.result.decimalValue, -6.0, 0.001, '-2.0 × 3.0 = -6.0');
+
+        const mul4 = multiplyIEEE754('-2.0', '-3.0', 'decimal', 'decimal', 'nearestEven');
+        assertClose(mul4.result.decimalValue, 6.0, 0.001, '-2.0 × -3.0 = 6.0');
+
+        // Special cases
+        const mul5 = multiplyIEEE754('Infinity', '0', 'decimal', 'decimal', 'nearestEven');
+        assertEqual(mul5.result.specialType, 'NaN', 'Inf × 0 = NaN');
+
+        const mul6 = multiplyIEEE754('Infinity', '2.0', 'decimal', 'decimal', 'nearestEven');
+        assertEqual(mul6.result.specialType, '+Infinity', 'Inf × 2 = Inf');
+
+        const mul7 = multiplyIEEE754('0', '5.5', 'decimal', 'decimal', 'nearestEven');
+        assert(mul7.result.decimalValue === 0, '0 × 5.5 = 0');
+
+        // Steps existence checks
+        assert(add1.steps.length > 0, 'Addition produces steps');
+        assert(mul1.steps.length > 0, 'Multiplication produces steps');
+
+        // ==================== Render Results ====================
+        const container = document.getElementById('results');
+        const loading = document.getElementById('loading');
+        loading.style.display = 'none';
+        container.style.display = 'block';
+
+        // Stats
+        container.innerHTML = `
+            <div class="stats">
+                <span class="pass">✓ ${totalPass} passed</span>
+                <span class="fail">${totalFail > 0 ? `✗ ${totalFail} failed` : ''}</span>
+                <span style="color:var(--text-muted)">${totalPass + totalFail} total</span>
+            </div>
+        `;
+
+        let currentGroup = '';
+        let groupHtml = '';
+        let groupTests = [];
+
+        function flushGroup() {
+            if (currentGroup && groupTests.length > 0) {
+                const allPassed = groupTests.every(t => t.pass);
+                const indicator = allPassed ? '✓' : '✗';
+                const color = allPassed ? 'var(--pass)' : 'var(--fail)';
+                const failCount = groupTests.filter(t => !t.pass).length;
+                const badge = allPassed ? '' : ` — ${failCount} failed`;
+
+                groupHtml += `<div class="test-group">`;
+                groupHtml += `<div class="group-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'" style="color:${color}">`;
+                groupHtml += `${indicator} ${currentGroup}${badge}`;
+                groupHtml += `</div>`;
+                groupHtml += `<div style="${allPassed ? 'display:none' : ''}">`;
+
+                for (const t of groupTests) {
+                    const cls = t.pass ? 'pass-row' : 'fail-row';
+                    const ind = t.pass ? 'pass' : 'fail';
+                    groupHtml += `
+                        <div class="test-row ${cls}">
+                            <div class="indicator ${ind}"></div>
+                            <span class="test-name">${t.name}</span>
+                            <span class="test-detail ${!t.pass ? 'fail-detail' : ''}">${t.detail}</span>
+                        </div>`;
+                }
+
+                groupHtml += `</div></div>`;
+                groupTests = [];
+            }
+        }
+
+        for (const r of results) {
+            if (r.group) {
+                flushGroup();
+                currentGroup = r.group;
+            } else {
+                groupTests.push(r);
+            }
+        }
+        flushGroup();
+
+        container.innerHTML += groupHtml;
+    </script>
+</body>
+</html>
