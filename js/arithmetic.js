@@ -224,7 +224,7 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
         const clampToMaxFinite =
             roundingMethod === 'truncate' ||
             (roundingMethod === 'ceiling' && resultSign === 1) ||
-            (roundingMethod === 'floor'   && resultSign === 0);
+            (roundingMethod === 'floor' && resultSign === 0);
 
         if (clampToMaxFinite) {
             const maxMantissa = '1'.repeat(MANTISSA_BITS);
@@ -440,7 +440,7 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
         const clampToMaxFinite =
             roundingMethod === 'truncate' ||
             (roundingMethod === 'ceiling' && resultSign === 1) ||
-            (roundingMethod === 'floor'   && resultSign === 0);
+            (roundingMethod === 'floor' && resultSign === 0);
 
         if (clampToMaxFinite) {
             const maxMantissa = '1'.repeat(MANTISSA_BITS);
@@ -684,9 +684,8 @@ function roundToFinalPrecision(mantissaCandidate, guardBit, roundBit, stickyBit,
     if (biasedExp <= 0) {
         preShiftedForDenormal = true;
 
-        // Treat mantissa + G + R + S as one combined tail so the shift is exact
-        const tail = mantissaCandidate + String(guardBit) + String(roundBit) + String(stickyBit ? 1 : 0);
-        const shift = 1 - biasedExp;
+        const tail = '1' + mantissaCandidate + String(guardBit) + String(roundBit) + String(stickyBit ? 1 : 0);
+        const shift = -biasedExp;
 
         if (shift >= tail.length) {
             // Shifted completely past all available precision — the only thing
