@@ -1,12 +1,18 @@
-# IEEE 754 Binary32 Floating-Point Simulator
+# CSARCH2 — Case Project 1
 
-> CSARCH2 (Computer Architecture 2) — Case Project 1: Binary 32-bit Floating-Point Machine
+> Machine 2 (Binary 32-bit Floating-Point Machine)
 
 An interactive web-based IEEE 754 single-precision floating-point simulator featuring decimal-to-binary conversion, rounding methods demonstration, and arithmetic operations with step-by-step solutions.
 
-**🔗 Live Demo:** https://kemo1006.github.io/CSARCH2-Case-Project-1/
+**🔗 Deployment Link:** https://kemo1006.github.io/CSARCH2-Case-Project-1/
 
 ---
+
+# Group 8 Members
+1. Colcol, Massimo
+2. Dicreto, Eirnan
+3. Ong, Kyle
+4. Salvador, Miguel
 
 ## Features
 ### 1. Decimal to IEEE 754 Converter
@@ -51,43 +57,27 @@ Performs IEEE 754 addition and multiplication with full step-by-step solutions d
 - **Result formats:** Binary, hexadecimal, and decimal
 - **Special case handling:** NaN propagation, ±Infinity arithmetic, zero operations
 
-### Export
-All three calculators support **Export as Text**, download the results as a `.txt` file.
-
 ---
 
 ## Screenshots
-<!--
-  TODO: Replace the placeholders below with actual screenshots before submission.
-  Save images in a `screenshots/` folder at the repo root and update the paths accordingly, e.g.:
-    ![Converter — normal case](screenshots/converter-normal.png)
-
-  Suggested shots to cover (per the project spec):
-    - Normal case      e.g. -12.75 → 0xC14C0000
-    - Special case      e.g. NaN, Infinity, -0
-    - Edge case          e.g. overflow/underflow, denormalized number, boundary value
-    - Varied inputs     e.g. positive, negative, fractional, large, small
-  Aim for at least one screenshot per tab (Converter, Rounding, Arithmetic).
--->
-
 ### Converter
 | Normal Case | Special Case |
 |---|---|
-| _[screenshot placeholder — e.g. -12.75]_ | _[screenshot placeholder — e.g. NaN / Infinity]_ |
+| ![Normal Case](<screenshots/Normal Case.png>) | ![Special Case](<screenshots/Special Case.png>) |
 
 ### Rounding
 | Decimal Mode | Binary Mode |
 |---|---|
-| _[screenshot placeholder]_ | _[screenshot placeholder]_ |
+| ![Decimal Mode](<screenshots/Decimal Mode.png>) | ![Binary Case](<screenshots/Binary Mode.png>) |
 
 ### Arithmetic
 | Addition | Multiplication |
 |---|---|
-| _[screenshot placeholder]_ | _[screenshot placeholder]_ |
+| ![Addition Case](<screenshots/Addition.png>) | ![Multiplication Case](<screenshots/Multiplication.png>) |
 
 | Edge Case (overflow/underflow) | Special Case (NaN/Infinity result) |
 |---|---|
-| _[screenshot placeholder]_ | _[screenshot placeholder]_ |
+| ![Edge Case](<screenshots/EdgeCase(Overflow).png>) | ![Normal Case](<screenshots/Special Case(arithmetic).png>) |
 
 ---
 
