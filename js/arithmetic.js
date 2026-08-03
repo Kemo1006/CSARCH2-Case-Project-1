@@ -90,55 +90,50 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
             `Mantissa 2 (before shift):      ${mant2}`
     });
 
-    // Step 4: Shift mant2 right by expDiff, collecting GRS bits
-    let guardBit = 0, roundBit = 0, stickyBit = 0;
+    // Step 4: Align mant2 to mant1's scale using a wide accumulator.
+    const EXTRA_BITS = 28;
+    const WIDE_BITS = 24 + EXTRA_BITS;
 
-    // Extend mantissas for precision: work with 24-bit mantissas
-    let shiftedMant2Bits = mant2.split('').map(Number);
+    const mant1WideBigInt = BigInt('0b' + mant1) << BigInt(EXTRA_BITS);
+    const mant2FullWideBigInt = BigInt('0b' + mant2) << BigInt(EXTRA_BITS);
 
-    for (let i = 0; i < expDiff; i++) {
-        // Bits shifted out become GRS
-        const shiftedOut = shiftedMant2Bits.pop() || 0;
-
-        // Sticky accumulates OR of all bits shifted past Round
-        stickyBit = stickyBit | roundBit;
-        roundBit = guardBit;
-        guardBit = shiftedOut;
-
-        // Prepend 0 at the front
-        shiftedMant2Bits.unshift(0);
+    // Shift mant2 right by expDiff within the wide frame. 
+    let mant2WideBigInt = mant2FullWideBigInt;
+    let stickyFromAlignment = 0;
+    if (expDiff > 0) {
+        const dropMask = (1n << BigInt(expDiff)) - 1n;
+        stickyFromAlignment = (mant2FullWideBigInt & dropMask) !== 0n ? 1 : 0;
+        mant2WideBigInt = mant2FullWideBigInt >> BigInt(expDiff);
     }
 
-    const shiftedMant2 = shiftedMant2Bits.map(String).join('');
-
     steps.push({
-        title: 'Mantissa Shift & GRS Bits',
-        content: `After shifting, extract Guard, Round, and Sticky bits for rounding.`,
+        title: 'Exponent Alignment',
+        content: `Align exponents by shifting the smaller mantissa right by ${expDiff} position(s), ` +
+            `keeping ${EXTRA_BITS} extra bits of precision so cancellation can't lose information.` +
+            (swapped ? ' (Operands were swapped so the larger exponent comes first.)' : ''),
         details:
-            `Mantissa 2 (after shift): ${shiftedMant2}\n` +
-            `Guard bit (G): ${guardBit}\n` +
-            `Round bit (R): ${roundBit}\n` +
-            `Sticky bit (S): ${stickyBit}`
+            `Exponent 1 (larger): ${exp1} (biased: ${exp1 + BIAS})\n` +
+            `Exponent 2 (smaller): ${exp2} (biased: ${exp2 + BIAS})\n` +
+            `Difference: ${expDiff}\n\n` +
+            `Mantissa 1 (with implicit bit): ${mant1}\n` +
+            `Mantissa 2 (before shift):      ${mant2}\n` +
+            `Sticky bit from bits shifted past the extra precision window: ${stickyFromAlignment}`
     });
 
-    // Step 5: Perform mantissa operation
+    // Step 5: Perform mantissa operation on the wide (real-precision) values
     const effectiveSubtraction = sign1 !== sign2;
-    let resultMantBigInt;
-    const mant1BigInt = BigInt('0b' + mant1.padEnd(24, '0').substring(0, 24));
-    const mant2BigInt = BigInt('0b' + shiftedMant2.padEnd(24, '0').substring(0, 24));
+    let resultWideBigInt;
 
     if (effectiveSubtraction) {
-        resultMantBigInt = mant1BigInt - mant2BigInt;
-        if (resultMantBigInt < 0n) {
-            resultMantBigInt = -resultMantBigInt;
+        resultWideBigInt = mant1WideBigInt - mant2WideBigInt;
+        if (resultWideBigInt < 0n) {
+            resultWideBigInt = -resultWideBigInt;
             sign1 = sign1 === 0 ? 1 : 0; // flip sign
         }
     } else {
-        resultMantBigInt = mant1BigInt + mant2BigInt;
+        resultWideBigInt = mant1WideBigInt + mant2WideBigInt;
     }
 
-    // Convert result back to binary string (25 bits to capture possible overflow)
-    let resultMantStr = resultMantBigInt.toString(2).padStart(24, '0');
     let resultSign = sign1;
     let resultExp = exp1;
 
@@ -148,14 +143,12 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
             ? `Signs differ → subtract mantissas. Result sign: ${resultSign === 0 ? '+' : '-'}`
             : `Signs are the same → add mantissas. Result sign: ${resultSign === 0 ? '+' : '-'}`,
         details:
-            `  ${mant1.padEnd(24, '0').substring(0, 24)}\n` +
-            `${effectiveSubtraction ? '-' : '+'} ${shiftedMant2.padEnd(24, '0').substring(0, 24)}\n` +
-            `${'─'.repeat(26)}\n` +
-            `  ${resultMantStr}`
+            `Operation performed on ${WIDE_BITS}-bit wide values to preserve precision through any cancellation.\n` +
+            `Result (top 24 bits): ${resultWideBigInt.toString(2).padStart(WIDE_BITS, '0').substring(0, 24)}`
     });
 
-    // Step 6: Normalize
-    if (resultMantBigInt === 0n) {
+    // Step 6: Normalize (still working in the wide representation)
+    if (resultWideBigInt === 0n) {
         // IEEE 754: exact zero result is +0, except in round-toward-−∞ (floor) mode → −0
         resultSign = (roundingMethod === 'floor') ? 1 : 0;
         const zeroType = resultSign === 1 ? '-Zero' : '+Zero';
@@ -168,30 +161,31 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
         return { steps, result: zeroResult };
     }
 
-    const leadingOnePos = resultMantStr.indexOf('1');
-    const normalPosition = resultMantStr.length - 24; // where leading 1 should be for a 24-bit mantissa
-
+    let resultWideStr = resultWideBigInt.toString(2).padStart(WIDE_BITS, '0');
     let normShift = 0;
-    if (resultMantStr.length > 24) {
-        // Overflow — need to shift right
-        const overflowBits = resultMantStr.length - 24;
-        // Move overflow bits to GRS
-        for (let i = 0; i < overflowBits; i++) {
-            const bitOut = parseInt(resultMantStr[resultMantStr.length - 1 - i], 10);
-            stickyBit = stickyBit | roundBit;
-            roundBit = guardBit;
-            guardBit = bitOut;
-        }
-        resultMantStr = resultMantStr.substring(0, 24);
+
+    if (resultWideStr.length > WIDE_BITS) {
+        // Overflow — need to shift right (a carry bit appeared, e.g. 1.x + 1.y >= 2.0)
+        const overflowBits = resultWideStr.length - WIDE_BITS;
         resultExp += overflowBits;
         normShift = overflowBits;
-    } else if (leadingOnePos > 0) {
-        // Need to shift left to normalize
-        resultMantStr = resultMantStr.substring(leadingOnePos);
-        resultMantStr = resultMantStr.padEnd(24, '0');
-        resultExp -= leadingOnePos;
-        normShift = -leadingOnePos;
+        resultWideStr = resultWideStr.substring(0, WIDE_BITS); // shift right by dropping the least-significant overflow bit(s)
+    } else {
+        const leadingOnePos = resultWideStr.indexOf('1');
+        if (leadingOnePos > 0) {
+            // Shift left to normalize — the extra precision bits shift along,
+            // so previously-cancelled-out information reappears correctly.
+            resultWideStr = resultWideStr.substring(leadingOnePos).padEnd(WIDE_BITS, '0');
+            resultExp -= leadingOnePos;
+            normShift = -leadingOnePos;
+        }
     }
+
+    const resultMantStr = resultWideStr.substring(0, 24);
+    const tailBits = resultWideStr.substring(24);
+    const guardBit = parseInt(tailBits[0] || '0', 10);
+    const roundBit = parseInt(tailBits[1] || '0', 10);
+    const stickyBit = (tailBits.substring(2).includes('1') || stickyFromAlignment) ? 1 : 0;
 
     steps.push({
         title: 'Normalization',
@@ -206,35 +200,25 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
             `GRS after normalization: G=${guardBit} R=${roundBit} S=${stickyBit}`
     });
 
-    // Step 7: Apply rounding
+    // Step 7: Round to final precision (single pass — handles a denormal
+    // target correctly without double-rounding; see roundToFinalPrecision).
     const isNegative = resultSign === 1;
-    const mantissaForRounding = resultMantStr.substring(1).padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
-    const { roundedMantissa, roundedUp } = roundWithGRS(mantissaForRounding, guardBit, roundBit, stickyBit, isNegative, roundingMethod);
+    const mantissaCandidate = resultMantStr.substring(1).padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
+    const {
+        finalMantissa, biasedExp, guardBit: finalG, roundBit: finalR, stickyBit: finalS, preShiftedForDenormal
+    } = roundToFinalPrecision(mantissaCandidate, guardBit, roundBit, stickyBit, resultExp, isNegative, roundingMethod);
 
     steps.push({
         title: 'Rounding',
-        content: `Apply ${getMethodName(roundingMethod)} rounding using GRS bits.`,
+        content: `Apply ${getMethodName(roundingMethod)} rounding using GRS bits.` +
+            (preShiftedForDenormal ? ' Result underflows into the denormal range, so the mantissa was shifted to its final precision before rounding (avoiding double rounding).' : ''),
         details:
-            `Mantissa before rounding: ${mantissaForRounding}\n` +
-            `GRS bits: G=${guardBit} R=${roundBit} S=${stickyBit}\n` +
-            `Rounded up: ${roundedUp ? 'Yes' : 'No'}\n` +
-            `Mantissa after rounding:  ${roundedMantissa}`
+            `Mantissa before rounding: ${mantissaCandidate}\n` +
+            `GRS bits used for rounding: G=${finalG} R=${finalR} S=${finalS}\n` +
+            `Mantissa after rounding:  ${finalMantissa}`
     });
 
-    // Step 8: Handle rounding overflow (mantissa carry beyond 23 bits)
-    let finalMantissa = roundedMantissa;
-    let biasedExp = resultExp + BIAS;
-
-    if (finalMantissa.length > MANTISSA_BITS) {
-        // Rounding caused overflow — shift right and increment exponent
-        finalMantissa = finalMantissa.substring(1, MANTISSA_BITS + 1);
-        biasedExp++;
-    }
-
-    // Ensure exactly 23 bits
-    finalMantissa = finalMantissa.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
-
-    // Step 9: Check for overflow/underflow
+    // Step 8: Check for overflow (underflow is already resolved by roundToFinalPrecision above)
     if (biasedExp >= SPECIAL_EXPONENT) {
         // IEEE 754 overflow: rounding mode determines whether we clamp to max finite
         const clampToMaxFinite =
@@ -261,40 +245,6 @@ export function addIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod) {
             details: `Binary: ${infResult.formattedBinary}\nHex: 0x${infResult.hex}`
         });
         return { steps, result: infResult };
-    }
-
-    if (biasedExp <= 0) {
-        // Denormalized or underflow to zero
-        if (biasedExp < -MANTISSA_BITS) {
-            const zeroResult = buildArithmeticResult(resultSign, 0, '00000000000000000000000');
-            steps.push({
-                title: 'Underflow → Zero',
-                content: 'Exponent underflow beyond representable range. Result is zero.',
-                details: `Binary: ${zeroResult.formattedBinary}\nHex: 0x${zeroResult.hex}`
-            });
-            return { steps, result: zeroResult };
-        }
-
-        // Denormalized: shift right and re-round with GRS from shifted-out bits
-        const shift = 1 - biasedExp;
-        const fullMant = '1' + finalMantissa;
-        const paddedMant = fullMant.padEnd(fullMant.length + shift, '0');
-
-        // Extract GRS bits from the bits that fall off the right after the denorm shift
-        const kept = paddedMant.substring(0, shift + MANTISSA_BITS); // includes leading zeros + 23 mantissa bits
-        const denormMantissa = kept.substring(0, MANTISSA_BITS);
-        const denormRemaining = paddedMant.substring(MANTISSA_BITS);
-
-        const denormG = parseInt(denormRemaining[0] || '0', 10);
-        const denormR = parseInt(denormRemaining[1] || '0', 10);
-        const denormS = denormRemaining.substring(2).includes('1') ? 1 : 0;
-
-        const { roundedMantissa: denormRounded } = roundWithGRS(
-            denormMantissa, denormG, denormR, denormS, resultSign === 1, roundingMethod
-        );
-
-        finalMantissa = denormRounded.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
-        biasedExp = 0;
     }
 
     // Build final result
@@ -467,34 +417,24 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
             `GRS: G=${guardBit} R=${roundBit} S=${stickyBit}`
     });
 
-    // Step 7: Apply rounding
+    // Step 7: Round to final precision (single pass — handles a denormal
+    // target correctly without double-rounding; see roundToFinalPrecision).
     const isNegative = resultSign === 1;
-    const { roundedMantissa, roundedUp } = roundWithGRS(
-        finalMantissaCandidate, guardBit, roundBit, stickyBit, isNegative, roundingMethod
-    );
+    const {
+        finalMantissa, biasedExp, guardBit: finalG, roundBit: finalR, stickyBit: finalS, preShiftedForDenormal
+    } = roundToFinalPrecision(finalMantissaCandidate, guardBit, roundBit, stickyBit, resultExp, isNegative, roundingMethod);
 
     steps.push({
         title: 'Rounding',
-        content: `Apply ${getMethodName(roundingMethod)} rounding.`,
+        content: `Apply ${getMethodName(roundingMethod)} rounding.` +
+            (preShiftedForDenormal ? ' Result underflows into the denormal range, so the mantissa was shifted to its final precision before rounding (avoiding double rounding).' : ''),
         details:
             `Mantissa before: ${finalMantissaCandidate}\n` +
-            `GRS: G=${guardBit} R=${roundBit} S=${stickyBit}\n` +
-            `Rounded up: ${roundedUp ? 'Yes' : 'No'}\n` +
-            `Mantissa after:  ${roundedMantissa}`
+            `GRS used for rounding: G=${finalG} R=${finalR} S=${finalS}\n` +
+            `Mantissa after:  ${finalMantissa}`
     });
 
-    // Step 8: Handle rounding overflow
-    let finalMantissa = roundedMantissa;
-    let biasedExp = resultExp + BIAS;
-
-    if (finalMantissa.length > MANTISSA_BITS) {
-        finalMantissa = finalMantissa.substring(1, MANTISSA_BITS + 1);
-        biasedExp++;
-    }
-
-    finalMantissa = finalMantissa.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
-
-    // Step 9: Check overflow/underflow
+    // Step 8: Check for overflow (underflow is already resolved by roundToFinalPrecision above)
     if (biasedExp >= SPECIAL_EXPONENT) {
         // IEEE 754 overflow: rounding mode determines whether we clamp to max finite
         const clampToMaxFinite =
@@ -521,39 +461,6 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
             details: `Binary: ${infResult.formattedBinary}\nHex: 0x${infResult.hex}`
         });
         return { steps, result: infResult };
-    }
-
-    if (biasedExp <= 0) {
-        if (biasedExp < -MANTISSA_BITS) {
-            const zeroResult = buildArithmeticResult(resultSign, 0, '00000000000000000000000');
-            steps.push({
-                title: 'Underflow → Zero',
-                content: 'Result underflowed to zero.',
-                details: `Binary: ${zeroResult.formattedBinary}\nHex: 0x${zeroResult.hex}`
-            });
-            return { steps, result: zeroResult };
-        }
-
-        // Denormalized result: shift right and re-round with GRS from shifted-out bits
-        const shift = 1 - biasedExp;
-        const fullMant = '1' + finalMantissa;
-        const paddedMant = fullMant.padEnd(fullMant.length + shift, '0');
-
-        // Extract GRS bits from the bits that fall off the right after the denorm shift
-        const kept = paddedMant.substring(0, shift + MANTISSA_BITS);
-        const denormMantissa = kept.substring(0, MANTISSA_BITS);
-        const denormRemaining = paddedMant.substring(MANTISSA_BITS);
-
-        const denormG = parseInt(denormRemaining[0] || '0', 10);
-        const denormR = parseInt(denormRemaining[1] || '0', 10);
-        const denormS = denormRemaining.substring(2).includes('1') ? 1 : 0;
-
-        const { roundedMantissa: denormRounded } = roundWithGRS(
-            denormMantissa, denormG, denormR, denormS, resultSign === 1, roundingMethod
-        );
-
-        finalMantissa = denormRounded.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
-        biasedExp = 0;
     }
 
     // Build final result
@@ -751,6 +658,65 @@ function handleMultiplicationSpecialCases(op1, op2, steps) {
     }
 
     return null;
+}
+
+/**
+ * Round a normalized "1.mantissa" candidate to its final IEEE 754
+ * precision, correctly handling results that underflow into the
+ * denormal range — in a single rounding pass.
+ *
+ * @param {string} mantissaCandidate - 23-bit mantissa (post-normalization, pre-rounding)
+ * @param {number} guardBit - True guard bit from normalization
+ * @param {number} roundBit - True round bit from normalization
+ * @param {number} stickyBit - True sticky bit from normalization
+ * @param {number} resultExp - Unbiased result exponent (pre-rounding)
+ * @param {boolean} isNegative - Whether the result is negative
+ * @param {string} roundingMethod - Rounding method to apply
+ * @returns {{finalMantissa: string, biasedExp: number, guardBit: number,
+ *   roundBit: number, stickyBit: number, preShiftedForDenormal: boolean}}
+ */
+function roundToFinalPrecision(mantissaCandidate, guardBit, roundBit, stickyBit, resultExp, isNegative, roundingMethod) {
+    let biasedExp = resultExp + BIAS;
+    let workingMantissa = mantissaCandidate;
+    let g = guardBit, r = roundBit, s = stickyBit;
+    let preShiftedForDenormal = false;
+
+    if (biasedExp <= 0) {
+        preShiftedForDenormal = true;
+
+        // Treat mantissa + G + R + S as one combined tail so the shift is exact
+        const tail = mantissaCandidate + String(guardBit) + String(roundBit) + String(stickyBit ? 1 : 0);
+        const shift = 1 - biasedExp;
+
+        if (shift >= tail.length) {
+            // Shifted completely past all available precision — the only thing
+            // that survives is whether *any* bit along the way was nonzero.
+            workingMantissa = '0'.repeat(MANTISSA_BITS);
+            g = 0;
+            r = 0;
+            s = tail.includes('1') ? 1 : 0;
+        } else {
+            const shifted = '0'.repeat(shift) + tail;
+            workingMantissa = shifted.substring(0, MANTISSA_BITS);
+            const tailAfter = shifted.substring(MANTISSA_BITS);
+            g = parseInt(tailAfter[0] || '0', 10);
+            r = parseInt(tailAfter[1] || '0', 10);
+            s = tailAfter.substring(2).includes('1') ? 1 : 0;
+        }
+        biasedExp = 0;
+    }
+
+    const { roundedMantissa } = roundWithGRS(workingMantissa, g, r, s, isNegative, roundingMethod);
+    let finalMantissa = roundedMantissa;
+
+    if (finalMantissa.length > MANTISSA_BITS) {
+        // Rounding carried out of the mantissa (e.g. largest denormal -> smallest normal)
+        finalMantissa = finalMantissa.substring(1, MANTISSA_BITS + 1);
+        biasedExp++;
+    }
+    finalMantissa = finalMantissa.padEnd(MANTISSA_BITS, '0').substring(0, MANTISSA_BITS);
+
+    return { finalMantissa, biasedExp, guardBit: g, roundBit: r, stickyBit: s, preShiftedForDenormal };
 }
 
 /**
