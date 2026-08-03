@@ -115,17 +115,6 @@ Performs IEEE 754 addition and multiplication with full step-by-step solutions d
 - **Bit visualization:** Color-coded interactive cells — red (sign), blue (exponent), green (mantissa) with hover animations
 - **Responsive:** Adapts from desktop to mobile with CSS Grid/Flexbox and media queries
 
-### Running the Unit Tests
-The unit test suite lives in `test.html` — open it in your browser (same local-server setup as above) to see a visual pass/fail breakdown of all 76 tests.
-
-For a quick command-line check (e.g. before committing, or in CI) without needing a browser at all, use the included Node runner instead:
-
-```bash
-node run-tests.mjs
-```
-
-It extracts and runs the same test logic as `test.html` and prints a pass/fail summary, exiting with code `1` if any test fails.
-
 ---
 
 ## Project Structure
@@ -143,7 +132,6 @@ CSARCH2-Case-Project-1/
 ├── README.md               # Project documentation
 ├── TO-DO.md                # Project specifications and requirements
 ├── test.html               # Browser-based unit test suite (76 tests)
-└── run-tests.mjs           # Command-line runner for the same test suite (no browser needed)
 ```
 
 ### Module Architecture
