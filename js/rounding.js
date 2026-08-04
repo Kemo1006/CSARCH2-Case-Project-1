@@ -130,7 +130,7 @@ export function roundWithGRS(mantissaBits, guardBit, roundBit, stickyBit, isNega
     return { roundedMantissa: rounded, roundedUp: true };
 }
 
-// ==================== Internal: Binary Rounding ====================
+// Internal: Binary Rounding
 
 /**
  * Round a binary string value at the specified bit precision.
@@ -241,7 +241,7 @@ function roundBinaryValue(valueStr, targetPrecision, method, isNegative) {
     };
 }
 
-// ==================== Internal: Decimal Rounding ====================
+// Internal: Decimal Rounding
 
 /**
  * Round a decimal string value at the specified digit precision.
@@ -344,7 +344,7 @@ function roundDecimalValue(valueStr, targetPrecision, method, isNegative) {
     };
 }
 
-// ==================== Utility Functions ====================
+// Utility Functions
 
 /**
  * Increment a binary string by 1 with carry propagation.

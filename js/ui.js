@@ -11,7 +11,7 @@ import { decimalToIEEE754, hexToIEEE754 } from './ieee754.js';
 import { roundAllMethods } from './rounding.js';
 import { addIEEE754, multiplyIEEE754 } from './arithmetic.js';
 
-// ==================== Initialization ====================
+// Initialization
 
 document.addEventListener('DOMContentLoaded', () => {
     initTabs();
@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initArithmetic();
 });
 
-// ==================== Tab Navigation ====================
+// Tab Navigation
 
 /**
  * Wire up click handlers for the three top-level tabs (Converter,
@@ -50,7 +50,7 @@ function initTabs() {
     });
 }
 
-// ==================== Converter Section ====================
+// Converter Section
 
 /**
  * Wire up the Converter tab's input field and button: clicking
@@ -89,9 +89,7 @@ function runConverter(input, output) {
     }
 }
 
-/**
- * Render the converter output with bit visualizer and detail cards.
- */
+// Render the converter output with bit visualizer and detail cards.
 function renderConverterOutput(container, result, inputValue) {
     const { sign, exponentBits, mantissaBits, hex, formattedBinary, isSpecial, specialType,
         biasedExponent, unbiasedExponent, isDenormalized, decimalValue, binaryRepresentation } = result;
@@ -198,7 +196,7 @@ function renderConverterOutput(container, result, inputValue) {
     container._lastResult = { ...result, inputValue };
 }
 
-// ==================== Rounding Section ====================
+// Rounding Section
 
 /**
  * Wire up the Rounding tab: toggling between decimal/binary mode
@@ -338,7 +336,7 @@ function renderRoundingOutput(container, results, originalValue, isNegative, mod
     container._lastResult = { results, originalValue: (isNegative ? '-' : '') + originalValue, mode, precision };
 }
 
-// ==================== Arithmetic Section ====================
+// Arithmetic Section
 
 /**
  * Wire up the Arithmetic tab: toggling between Addition/Multiplication
@@ -489,11 +487,8 @@ function renderArithmeticOutput(container, { steps, result }, operation, op1Str,
     container._lastResult = { steps, result, operation, op1Str, op2Str };
 }
 
-// ==================== Export Functions ====================
+// Export Functions
 
-/**
- * Export functions are attached to window so they can be called from onclick attributes.
- */
 /**
  * Build a plain-text summary of the last Converter result (pulled from
  * container._lastResult, set in renderConverterOutput()) and download it.
@@ -579,11 +574,9 @@ window.exportArithmeticResult = function () {
     downloadText(text, `ieee754_${data.operation}.txt`);
 };
 
-// ==================== Utility Functions ====================
+// Utility Functions
 
-/**
- * Display an error message in the output container.
- */
+// Display an error message in the output container.
 function showError(container, message) {
     container.innerHTML = `
         <div class="error-card">
@@ -598,18 +591,14 @@ function showError(container, message) {
     container.classList.remove('hidden');
 }
 
-/**
- * Escape HTML special characters to prevent XSS.
- */
+// Escape HTML special characters to prevent XSS.
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
 }
 
-/**
- * Trigger a text file download in the browser.
- */
+// Trigger a text file download in the browser.
 function downloadText(content, filename) {
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);

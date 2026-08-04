@@ -269,7 +269,7 @@ export function decimalToBinaryString(num) {
     return `${intBinary}.${fracBinary}`;
 }
 
-// ==================== Internal Helper Functions ====================
+// Internal Helper Functions
 
 /**
  * Build a result object for special values (NaN, Infinity).

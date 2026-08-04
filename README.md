@@ -82,16 +82,7 @@ Performs IEEE 754 addition and multiplication with full step-by-step solutions d
 ---
 
 ## Video Walkthrough
-**🎥 YouTube Link:** _[placeholder — paste the video URL here once uploaded]_
-
-<!--
-  TODO: Record a 5–8 minute walkthrough covering:
-    - Demo of all three features (Converter, Rounding, Arithmetic)
-    - A few interesting test cases (normal, special, edge cases)
-    - Brief code walkthrough (module structure, key logic)
-  Upload to YouTube (unlisted is fine if required to be link-accessible only)
-  and replace the placeholder above with the actual link.
--->
+**🎥 YouTube Link:** https://youtu.be/nG0TMlyxCfE?si=00GKvODBDUltdnZ1
 
 ---
 

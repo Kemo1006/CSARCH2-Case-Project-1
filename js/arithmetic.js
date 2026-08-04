@@ -363,24 +363,16 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
         return { steps, result: zeroResult };
     }
 
-    // The "normal" position for the leading 1 is at index (48 - 47) = position 1 if product is in [1,2),
-    // or position 0 if product is in [2,4).
-    // In our 48-bit representation: positions are numbered from 0.
-    // Two 24-bit numbers with implicit 1: product is between 2^46 and 2^48-1.
-    // If product >= 2^47, the leading 1 is at bit 47 → need to shift right by 1 → exp++
-    // If product is between 2^46 and 2^47-1, leading 1 is at bit 46 → no shift needed
-
+    // Normalize the 48-bit product: if it's >= 2^47, shift right by 1 and increment exponent.
+    // This ensures the leading 1 is at bit 46 (position 1 in the 24-bit mantissa format).
     const normalPosition = 48 - 48; // bit 0 would mean 2^47
-    // Let's use actual bit length
     const productBitLength = productStr.length - leadingOne;
 
-    // Expected: 1.xxx × 2^46 means leading 1 at position (48-47) = index in our string
-    // If leading 1 is at position (48-48)=0 → product has 48 significant bits → shift right once
-    // If leading 1 is at position (48-47)=1 → product has 47 significant bits → no shift needed
-
+    // Product in [2^47, 2^48): shift right by 1. Product in [2^46, 2^47): no shift needed.
     let normShift = 0;
     // Expected leading 1 position = 48 - 47 = 1 (for a 48-bit padded string)
     const expectedLeadingPos = 48 - 47; // = 1
+    
     if (leadingOne < expectedLeadingPos) {
         // Product is >= 2.0 (relative to expected), shift right
         normShift = expectedLeadingPos - leadingOne;
@@ -481,7 +473,7 @@ export function multiplyIEEE754(op1Str, op2Str, op1Type, op2Type, roundingMethod
     return { steps, result };
 }
 
-// ==================== Internal Helper Functions ====================
+// Internal Helper Functions 
 
 /**
  * True if a specialType label represents any kind of NaN
